@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snackchat AI v2.0 | Gen-Z Commerce OS</title>
+    
+    <!-- STACK -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'], mono: ['Space Grotesk', 'monospace'] },
+                    colors: {
+                        neon: { red: '#FF2E2E', green: '#00FFA3', blue: '#2E8FFF', pink: '#FF00FF' },
+                        dark: { 900: '#050505', 800: '#0F0F0F', 700: '#1A1A1A' }
+                    },
+                    animation: { 'blob': 'blob 10s infinite', 'pulse-neon': 'pulseNeon 2s infinite' },
+                    keyframes: {
+                        blob: { '0%, 100%': { transform: 'translate(0, 0) scale(1)' }, '33%': { transform: 'translate(30px, -50px) scale(1.1)' }, '66%': { transform: 'translate(-20px, 20px) scale(0.9)' } },
+                        pulseNeon: { '0%, 100%': { boxShadow: '0 0 5px #FF2E2E' }, '50%': { boxShadow: '0 0 20px #FF2E2E' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #050505; color: white; -webkit-tap-highlight-color: transparent; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .glass-high { background: rgba(30, 30, 30, 0.6); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .gradient-text { background: linear-gradient(to right, #FF2E2E, #FF00FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+        const { motion, AnimatePresence } = window.Motion;
+
+        // --- 1. CENTRAL DATA STORE (The Brain) ---
+        const INITIAL_DB = {
+            user: { name: "Aryan", karma: 1250, streak: 14, avatar: "😎" },
+            vendors: [
+                { id: 1, name: "Tapri Central", rating: 4.9, wait: 5, img: "☕", vibe: "Chill" },
+                { id: 2, name: "Momo King", rating: 4.7, wait: 12, img: "🥟", vibe: "Spicy" },
+                { id: 3, name: "Burger Singh", rating: 4.5, wait: 20, img: "🍔", vibe: "Loud" }
+            ],
+            menu: [
+                { id: 101, vid: 1, name: "Masala Chai", price: 20, tags: ["Bestseller"], type: "veg" },
+                { id: 102, vid: 1, name: "Bun Maska", price: 40, tags: [], type: "veg" },
+                { id: 201, vid: 2, name: "Chicken Steam", price: 120, tags: ["Spicy"], type: "non-veg" },
+                { id: 202, vid: 2, name: "Veg Fried", price: 100, tags: ["Crunchy"], type: "veg" }
+            ],
+            orders: [], // Live orders array
+            feed: [
+                { id: 1, text: "Simran gifted Chai ☕ to Raj", time: "2m ago", type: "gift" },
+                { id: 2, text: "Hostel 4 hit a 100-Order Streak! 🔥", time: "10m ago", type: "streak" }
+            ]
+        };
+
+        // --- 2. APP COMPONENT ---
+        const App = () => {
+            const [view, setView] = useState('landing');
+            const [db, setDb] = useState(INITIAL_DB);
+            const [cart, setCart] = useState([]);
+
+            // --- GLOBAL ACTIONS ---
+            const addToCart = (item) => setCart([...cart, item]);
+            
+            const placeOrder = () => {
+                if(cart.length === 0) return;
+                const newOrder = {
+                    id: `ORD-${Math.floor(Math.random() * 9000)}`,
+                    customer: db.user.name,
+                    items: cart,
+                    total: cart.reduce((a,b) => a + b.price, 0),
+                    status: 'pending', // pending -> preparing -> ready
+                    time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+                };
+                
+                // Update Global State
+                setDb(prev => ({
+                    ...prev,
+                    orders: [newOrder, ...prev.orders], // Add to Vendor Dashboard
+                    user: { ...prev.user, karma: prev.user.karma + 50 }, // Reward User
+                    feed: [{ id: Date.now(), text: `You ordered ${cart[0].name} +${cart.length-1} others`, time: "Just now", type: "order" }, ...prev.feed]
+                }));
+                setCart([]);
+                alert("Order Placed! Check Vendor Dashboard to see it live.");
+            };
+
+            const updateOrderStatus = (orderId, status) => {
+                setDb(prev => ({
+                    ...prev,
+                    orders: prev.orders.map(o => o.id === orderId ? { ...o, status } : o)
+                }));
+            };
+
+            return (
+                <div className="h-screen w-full bg-dark-900 font-sans text-white overflow-hidden relative">
+                    {/* Background FX */}
+                    <div className="absolute top-[-20%] left-[-20%] w-[500px] h-[500px] bg-neon-red/10 rounded-full blur-[100px] animate-blob"></div>
+                    <div className="absolute bottom-[-20%] right-[-20%] w-[500px] h-[500px] bg-neon-blue/10 rounded-full blur-[100px] animate-blob" style={{animationDelay:'5s'}}></div>
+
+                    <AnimatePresence mode="wait">
+                        {view === 'landing' && <Landing key="landing" setView={setView} />}
+                        {view === 'customer' && <CustomerApp key="customer" setView={setView} db={db} cart={cart} addToCart={addToCart} placeOrder={placeOrder} />}
+                        {view === 'vendor' && <VendorOS key="vendor" setView={setView} db={db} updateOrderStatus={updateOrderStatus} />}
+                    </AnimatePresence>
+                </div>
+            );
+        };
+
+        // --- 3. LANDING VIEW ---
+        const Landing = ({ setView }) => (
+            <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="h-full flex flex-col items-center justify-center p-6 text-center z-10">
+                <div className="mb-8 relative">
+                    <div className="absolute inset-0 bg-neon-red blur-3xl opacity-40"></div>
+                    <div className="relative glass p-8 rounded-[40px] border border-neon-red/30 shadow-[0_0_50px_rgba(255,46,46,0.3)]">
+                        <i className="fa-solid fa-bolt text-6xl text-neon-red"></i>
+                    </div>
+                </div>
+                <h1 className="text-6xl font-black tracking-tighter mb-2 leading-none">
+                    Snackchat<span className="text-neon-red">.</span>
+                </h1>
+                <p className="text-gray-400 text-lg mb-10">The <span className="text-neon-green">Gen-Z Commerce OS</span>.</p>
+                
+                <div className="w-full max-w-xs space-y-4">
+                    <button onClick={() => setView('customer')} className="w-full py-4 bg-white text-black rounded-2xl font-bold text-xl hover:scale-105 transition-transform flex items-center justify-center gap-3 shadow-xl">
+                        <i className="fa-solid fa-qrcode"></i> I'm Hungry (User)
+                    </button>
+                    <button onClick={() => setView('vendor')} className="w-full py-4 glass text-white rounded-2xl font-bold text-xl hover:bg-white/5 transition-colors flex items-center justify-center gap-3 border border-white/10">
+                        <i className="fa-solid fa-store"></i> Vendor Login
+                    </button>
+                </div>
+            </motion.div>
+        );
+
+        // --- 4. CUSTOMER SUPER APP ---
+        const CustomerApp = ({ setView, db, cart, addToCart, placeOrder }) => {
+            const [tab, setTab] = useState('home');
+            const [activeVendor, setActiveVendor] = useState(null);
+
+            // Total Price
+            const total = cart.reduce((a,b) => a + b.price, 0);
+
+            return (
+                <motion.div initial={{x:'100%'}} animate={{x:0}} exit={{x:'100%'}} className="h-full flex flex-col bg-dark-900">
+                    
+                    {/* Header */}
+                    <div className="p-4 pt-6 flex justify-between items-center glass-high sticky top-0 z-30">
+                        <div className="flex items-center gap-3" onClick={() => setView('landing')}>
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-neon-red to-neon-pink flex items-center justify-center font-black text-xl">S</div>
+                            <div>
+                                <h2 className="font-bold text-lg leading-none">Snackchat</h2>
+                                <p className="text-[10px] text-gray-400 uppercase tracking-widest">Campus Hub 📍</p>
+                            </div>
+                        </div>
+                        <div className="glass px-3 py-1.5 rounded-full flex items-center gap-2 border border-neon-green/30">
+                            <i className="fa-solid fa-gem text-neon-green text-xs animate-pulse"></i>
+                            <span className="font-bold font-mono text-sm">{db.user.karma}</span>
+                        </div>
+                    </div>
+
+                    {/* Content */}
+                    <div className="flex-1 overflow-y-auto pb-32 hide-scroll">
+                        {activeVendor ? (
+                            // VENDOR MENU VIEW
+                            <div className="p-4">
+                                <button onClick={() => setActiveVendor(null)} className="mb-4 text-gray-400 flex items-center gap-2 text-sm"><i className="fa-solid fa-arrow-left"></i> Back</button>
+                                <div className="flex justify-between items-end mb-6">
+                                    <h1 className="text-3xl font-black">{activeVendor.name}</h1>
+                                    <span className="text-neon-red font-bold">{activeVendor.wait} min wait</span>
+                                </div>
+                                <div className="space-y-3">
+                                    {db.menu.filter(i => i.vid === activeVendor.id).map(item => (
+                                        <div key={item.id} className="glass p-4 rounded-2xl flex justify-between items-center">
+                                            <div>
+                                                <h3 className="font-bold text-lg">{item.name}</h3>
+                                                <p className="text-gray-400 text-sm">₹{item.price}</p>
+                                                {item.tags.map(t => <span key={t} className="text-[10px] bg-white/10 px-2 py-0.5 rounded mr-1">{t}</span>)}
+                                            </div>
+                                            <button onClick={() => addToCart(item)} className="w-10 h-10 bg-white text-black rounded-xl flex items-center justify-center hover:bg-neon-red hover:text-white transition-colors"><i className="fa-solid fa-plus"></i></button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            // HOME FEED VIEW
+                            <div className="p-4 space-y-6">
+                                {/* Social Stories */}
+                                <div>
+                                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Vibe Check</h3>
+                                    <div className="flex gap-4 overflow-x-auto hide-scroll">
+                                        {['Offers', 'Crush', 'Squad', 'Fests'].map((s, i) => (
+                                            <div key={i} className="flex flex-col items-center gap-2 min-w-[70px]">
+                                                <div className="w-16 h-16 rounded-full border-2 border-neon-red p-1">
+                                                    <div className="w-full h-full bg-dark-800 rounded-full flex items-center justify-center text-xl">🔥</div>
+                                                </div>
+                                                <span className="text-[10px] font-bold text-gray-400">{s}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Live Social Feed */}
+                                <div className="glass p-4 rounded-3xl border border-white/5">
+                                    <div className="flex justify-between items-center mb-3">
+                                        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest">Campus Live</h3>
+                                        <span className="w-2 h-2 bg-neon-green rounded-full animate-pulse"></span>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {db.feed.map((f, i) => (
+                                            <div key={i} className="flex gap-3 text-sm items-center">
+                                                <div className={`w-1 h-full min-h-[20px] rounded-full ${f.type==='gift'?'bg-pink-500':'bg-blue-500'}`}></div>
+                                                <p className="text-gray-300 text-xs flex-1">{f.text}</p>
+                                                <span className="text-[10px] text-gray-600">{f.time}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Vendor List */}
+                                <div>
+                                    <h3 className="text-xl font-bold mb-4">Hungry? 🍔</h3>
+                                    <div className="grid gap-4">
+                                        {db.vendors.map(v => (
+                                            <div key={v.id} onClick={() => setActiveVendor(v)} className="glass p-4 rounded-3xl flex gap-4 items-center active:scale-95 transition-transform">
+                                                <div className="w-16 h-16 bg-dark-800 rounded-2xl flex items-center justify-center text-3xl">{v.img}</div>
+                                                <div className="flex-1">
+                                                    <h3 className="font-bold text-lg">{v.name}</h3>
+                                                    <div className="flex gap-2 text-xs mt-1">
+                                                        <span className="bg-white/10 px-2 py-0.5 rounded text-yellow-400">⭐ {v.rating}</span>
+                                                        <span className="bg-white/10 px-2 py-0.5 rounded text-purple-300">{v.vibe}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Floating Cart & Dock */}
+                    <div className="absolute bottom-0 w-full p-4 z-40 bg-gradient-to-t from-black via-black/90 to-transparent pointer-events-none">
+                        <div className="pointer-events-auto">
+                            <AnimatePresence>
+                                {cart.length > 0 && (
+                                    <motion.div initial={{y:20, opacity:0}} animate={{y:0, opacity:1}} exit={{y:20, opacity:0}} className="glass bg-neon-red/10 border-neon-red/50 p-4 rounded-2xl mb-4 flex justify-between items-center backdrop-blur-xl">
+                                        <div>
+                                            <p className="font-bold text-neon-red">{cart.length} Items • ₹{total}</p>
+                                            <p className="text-[10px] text-gray-400">You earn {Math.floor(total/10)} XP!</p>
+                                        </div>
+                                        <button onClick={placeOrder} className="px-6 py-2 bg-neon-red text-white rounded-xl font-bold shadow-lg shadow-neon-red/40">Pay & Eat</button>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                            
+                            <nav className="glass rounded-full p-2 flex justify-around items-center backdrop-blur-2xl border border-white/10">
+                                <NavIcon icon="fa-house" active={true} />
+                                <NavIcon icon="fa-bolt" />
+                                <button className="w-14 h-14 bg-white text-black rounded-full text-xl flex items-center justify-center -mt-8 shadow-xl hover:scale-110 transition-transform">
+                                    <i className="fa-solid fa-qrcode"></i>
+                                </button>
+                                <NavIcon icon="fa-gift" />
+                                <NavIcon icon="fa-user" />
+                            </nav>
+                        </div>
+                    </div>
+                </motion.div>
+            );
+        };
+
+        // --- 5. VENDOR OS (AI DASHBOARD) ---
+        const VendorOS = ({ setView, db, updateOrderStatus }) => {
+            const [tab, setTab] = useState('orders');
+            const [gptInput, setGptInput] = useState('');
+            const [gptChat, setGptChat] = useState([{role:'ai', text:'👨‍🍳 VendorGPT: Sales are up 20% today. I predict a rush at 5PM. Should I prep auto-replies?'}]);
+
+            const handleGPT = (e) => {
+                e.preventDefault();
+                if(!gptInput) return;
+                const newMsg = {role:'user', text:gptInput};
+                setGptChat([...gptChat, newMsg]);
+                setGptInput('');
+                
+                // AI SIMULATION
+                setTimeout(() => {
+                    let reply = "Processing...";
+                    const txt = newMsg.text.toLowerCase();
+                    if(txt.includes('sales')) reply = `📊 Today's Sales: ₹${db.orders.reduce((a,b)=>a+b.total,0)}. Top Item: Chai.`;
+                    else if(txt.includes('rush')) reply = "⚡ Rush Mode Activated. Throttling digital orders to prevent kitchen overload.";
+                    else reply = "✅ Task queued. I've updated the inventory logs.";
+                    setGptChat(prev => [...prev, {role:'ai', text:reply}]);
+                }, 800);
+            };
+
+            return (
+                <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="h-full flex flex-col bg-dark-900">
+                    {/* Header */}
+                    <div className="p-4 pt-6 border-b border-white/10 bg-dark-800 flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-neon-green rounded-xl flex items-center justify-center text-black font-bold text-xl">V</div>
+                            <div>
+                                <h2 className="font-bold text-lg text-white">Vendor<span className="text-neon-green">OS</span></h2>
+                                <p className="text-[10px] text-neon-green flex items-center gap-1"><span className="w-1.5 h-1.5 bg-neon-green rounded-full animate-pulse"></span> AI Online</p>
+                            </div>
+                        </div>
+                        <button onClick={() => setView('landing')} className="text-xs bg-white/10 px-3 py-1 rounded-full">Exit</button>
+                    </div>
+
+                    {/* Tabs */}
+                    <div className="flex p-2 bg-dark-900 gap-2">
+                        <button onClick={()=>setTab('orders')} className={`flex-1 py-2 rounded-xl text-sm font-bold ${tab==='orders'?'bg-white text-black':'text-gray-500'}`}>Live KDS</button>
+                        <button onClick={()=>setTab('gpt')} className={`flex-1 py-2 rounded-xl text-sm font-bold ${tab==='gpt'?'bg-gradient-to-r from-neon-red to-purple-600 text-white':'text-gray-500'}`}>VendorGPT 🧠</button>
+                    </div>
+
+                    {/* Content */}
+                    <div className="flex-1 overflow-y-auto p-4">
+                        {tab === 'orders' ? (
+                            <div className="space-y-4">
+                                {db.orders.length === 0 && <div className="text-center text-gray-500 mt-10">No active orders. Relax ☕</div>}
+                                {db.orders.map(order => (
+                                    <div key={order.id} className={`p-4 rounded-2xl border ${order.status === 'pending' ? 'bg-neon-red/10 border-neon-red/50' : 'bg-dark-800 border-white/5'}`}>
+                                        <div className="flex justify-between mb-2">
+                                            <span className="font-mono text-xs text-gray-400">{order.id}</span>
+                                            <span className="font-bold">{order.customer}</span>
+                                        </div>
+                                        <div className="mb-4 space-y-1">
+                                            {order.items.map((item, i) => <div key={i} className="text-sm font-medium text-gray-200">{item.name}</div>)}
+                                        </div>
+                                        {order.status === 'pending' ? (
+                                            <div className="flex gap-2">
+                                                <button onClick={() => updateOrderStatus(order.id, 'ready')} className="flex-1 bg-neon-red text-white py-2 rounded-xl font-bold text-sm">Accept & Cook</button>
+                                                <button className="px-4 bg-dark-700 rounded-xl font-bold text-sm border border-white/10">Busy</button>
+                                            </div>
+                                        ) : (
+                                            <button className="w-full bg-green-500/20 text-green-400 py-2 rounded-xl font-bold text-sm border border-green-500/20">Ready for Pickup ✅</button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="h-full flex flex-col">
+                                <div className="flex-1 space-y-3 mb-4 overflow-y-auto">
+                                    {gptChat.map((msg, i) => (
+                                        <div key={i} className={`p-3 max-w-[85%] rounded-2xl text-sm ${msg.role === 'ai' ? 'bg-dark-800 border border-white/10 self-start' : 'bg-neon-green text-black self-end ml-auto'}`}>
+                                            {msg.text}
+                                        </div>
+                                    ))}
+                                </div>
+                                <form onSubmit={handleGPT} className="relative">
+                                    <input value={gptInput} onChange={e=>setGptInput(e.target.value)} placeholder="Ask AI: 'Sales?' or 'Rush Mode'..." className="w-full bg-dark-800 border border-white/10 rounded-full py-3 pl-5 pr-12 text-white focus:border-neon-green focus:outline-none" />
+                                    <button type="submit" className="absolute right-2 top-2 w-8 h-8 bg-neon-green rounded-full flex items-center justify-center text-black hover:scale-110"><i className="fa-solid fa-arrow-up"></i></button>
+                                </form>
+                            </div>
+                        )}
+                    </div>
+                </motion.div>
+            );
+        };
+
+        const NavIcon = ({ icon, active }) => (
+            <button className={`w-10 h-10 rounded-full flex items-center justify-center text-lg transition-all ${active ? 'text-neon-red bg-white/10' : 'text-gray-500 hover:text-white'}`}>
+                <i className={`fa-solid ${icon}`}></i>
+            </button>
+        );
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
